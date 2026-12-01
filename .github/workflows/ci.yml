@@ -59,6 +59,10 @@ jobs:
 
   secrets:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # gitleaks-action lists the PR's commits to scan only what the PR adds.
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
