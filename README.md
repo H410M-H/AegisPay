@@ -25,6 +25,7 @@ In Phases 0-2 AegisPay is a technical service provider: licensed partners (a ban
 | 10  | [Go-to-Market and Marketing](docs/planning/10_GTM_MARKETING.md)                      | Winning merchants and freelancers, then expanding             |
 | 11  | [Market and Regulatory Fact-Check](docs/planning/11_MARKET_REGULATORY_FACTCHECK.md)  | Market data, competitors, claim-by-claim fact-check           |
 | 12  | [Risk Register and Open Questions](docs/planning/12_RISK_REGISTER_OPEN_QUESTIONS.md) | What can go wrong, and what counsel must answer               |
+| 13  | [Outreach and Applications](docs/planning/13_OUTREACH_AND_APPLICATIONS.md)           | Who to approach and what to register first                    |
 
 ## Planned stack (Phases 1-2)
 
