@@ -1,0 +1,12 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "aegispay-secret-key"
+description = "AegisPay secret API key"
+regex = '''sk_(test|live)_[0-9A-Za-z]{40,}'''
+
+[allowlist]
+description = "Documented demo values only"
+regexes = ['''sk_test_demo''', '''dev-only-pepper-change-me''', '''dev-root-token''', '''dev-(dashboard|backoffice)-secret''', '''sim-test-signing-secret-0001''']
+paths = ['''docs/planning/''']

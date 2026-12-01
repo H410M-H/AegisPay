@@ -1,0 +1,31 @@
+import { z } from 'zod';
+
+const ConfigSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  DATABASE_URL: z.string().url().default('postgres://postgres:postgres@localhost:5432/aegis_dev'),
+  API_PORT: z.coerce.number().int().positive().default(4000),
+  API_HOST: z.string().default('0.0.0.0'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  API_KEY_PEPPER: z.string().min(16).default('dev-only-pepper-change-me'),
+  PUBLIC_CHECKOUT_BASE_URL: z.string().url().default('http://localhost:3002'),
+  SIMULATOR_URL: z.string().url().default('http://localhost:4010'),
+  SIMULATOR_SIGNING_SECRET: z.string().min(16).default('sim-test-signing-secret-0001'),
+  BLOBSTORE_DIR: z.string().default('.blobstore'),
+  DATA_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, 'DATA_KEY must be 32 bytes hex')
+    .default('00'.repeat(32)),
+});
+
+export type Config = z.infer<typeof ConfigSchema>;
+
+/** Load and validate configuration once at start-up. Production refuses development defaults. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const cfg = ConfigSchema.parse(env);
+  if (cfg.NODE_ENV === 'production') {
+    if (cfg.API_KEY_PEPPER.startsWith('dev-only'))
+      throw new Error('API_KEY_PEPPER must be set in production');
+    if (/^0+$/.test(cfg.DATA_KEY)) throw new Error('DATA_KEY must be set in production');
+  }
+  return cfg;
+}

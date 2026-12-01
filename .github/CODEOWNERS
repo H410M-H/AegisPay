@@ -1,0 +1,5 @@
+# Money paths need two reviewers (04_IMPLEMENTATION_PLAN.md section 1, rule 6).
+/apps/api/src/modules/ledger/      @H410M-H
+/apps/api/src/modules/payments/    @H410M-H
+/apps/api/src/modules/connectors/  @H410M-H
+/db/                               @H410M-H

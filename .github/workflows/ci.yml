@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/aegis_test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/aegis_dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm typecheck
+      - name: Lint (money rules, module boundaries)
+        run: pnpm lint
+      - name: Formatting
+        run: pnpm format:check
+      - name: Migration dry-run on a fresh database (twice, must be idempotent)
+        run: |
+          pnpm db:reset
+          pnpm db:migrate | tee migrate.log
+          grep -q "database is up to date" migrate.log
+      - name: Tests (unit, property, integration)
+        run: pnpm test
+      - name: OpenAPI contract is up to date
+        run: |
+          if [ -f packages/api-contract/package.json ]; then
+            pnpm --filter @aegis/api-contract generate
+            git diff --exit-code packages/api-contract
+          fi
+      - name: Dependency audit
+        run: pnpm audit --audit-level=high --prod
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
