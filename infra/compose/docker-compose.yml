@@ -1,0 +1,72 @@
+# Local development stack (07_WALKTHROUGH.md stage 3). Synthetic data only.
+name: aegispay
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ['5432:5432']
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    command: ['postgres', '-c', 'max_connections=200', '-c', 'log_min_duration_statement=250']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:8
+    ports: ['6379:6379']
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports: ['8080:8080']
+    volumes:
+      - ./keycloak/aegispay-realm.json:/opt/keycloak/data/import/aegispay-realm.json:ro
+
+  openbao:
+    image: openbao/openbao:2
+    command: ['server', '-dev', '-dev-root-token-id=dev-root-token']
+    cap_add: ['IPC_LOCK']
+    ports: ['8200:8200']
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ['8025:8025', '1025:1025']
+
+  # Observability (optional): docker compose --profile observability up -d
+  otel-collector:
+    profiles: ['observability']
+    image: otel/opentelemetry-collector-contrib:0.111.0
+    command: ['--config=/etc/otel/config.yaml']
+    volumes: ['./otel/collector.yaml:/etc/otel/config.yaml:ro']
+    ports: ['4317:4317', '4318:4318']
+  prometheus:
+    profiles: ['observability']
+    image: prom/prometheus:v2.55.0
+    volumes: ['./otel/prometheus.yaml:/etc/prometheus/prometheus.yml:ro']
+    ports: ['9090:9090']
+  tempo:
+    profiles: ['observability']
+    image: grafana/tempo:2.6.0
+    command: ['-config.file=/etc/tempo.yaml']
+    volumes: ['./otel/tempo.yaml:/etc/tempo.yaml:ro']
+  loki:
+    profiles: ['observability']
+    image: grafana/loki:3.2.0
+    ports: ['3100:3100']
+  grafana:
+    profiles: ['observability']
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    ports: ['3001:3000']
+
+volumes:
+  pgdata:

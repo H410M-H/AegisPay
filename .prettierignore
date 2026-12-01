@@ -1,0 +1,4 @@
+docs/planning/
+pnpm-lock.yaml
+dist/
+.next/
