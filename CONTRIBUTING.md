@@ -13,19 +13,19 @@ pnpm install
 docker compose -f infra/compose/docker-compose.yml up -d   # or use a local PostgreSQL 16
 cp .env.example .env
 pnpm db:reset          # drop, recreate and migrate aegis_dev
-pnpm db:seed           # demo merchant and test keys
+pnpm db:seed           # reference data (demo merchant/test keys land with Slice 1 identity)
 pnpm --filter @aegis/api dev
 ```
 
 ## Everyday commands
 
-| Command           | What it does                                                     |
-| ----------------- | ---------------------------------------------------------------- |
-| `pnpm typecheck`  | Strict TypeScript across the workspace                           |
-| `pnpm lint`       | ESLint (including money rules) plus module-boundary checks       |
-| `pnpm test`       | Unit, property and integration tests against `TEST_DATABASE_URL` |
-| `pnpm db:migrate` | Apply new migrations and changed repeatable functions            |
-| `pnpm format`     | Prettier                                                         |
+| Command           | What it does                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`  | Strict TypeScript across the workspace                                                       |
+| `pnpm lint`       | ESLint (including money rules) plus module-boundary checks                                   |
+| `pnpm test`       | Unit and integration tests against `TEST_DATABASE_URL` (property tests land with the ledger) |
+| `pnpm db:migrate` | Apply new migrations and changed repeatable functions                                        |
+| `pnpm format`     | Prettier                                                                                     |
 
 ## Ground rules (from `docs/planning/04_IMPLEMENTATION_PLAN.md`)
 
