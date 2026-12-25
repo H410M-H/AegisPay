@@ -6,7 +6,17 @@ AegisPay makes Raast payments programmable and self-reconciling: dynamic QR per 
 
 In Phases 0-2 AegisPay is a technical service provider: licensed partners (a bank or SBP-authorised PSP) hold and move the money, and AegisPay provides the software.
 
-> **Status:** v2.0 planning documents (16 November 2026). No code yet. Start with the [Executive Verdict](docs/planning/00_README_EXECUTIVE_VERDICT.md).
+## Status — December 2026
+
+AegisPay is in **Phase 0 (foundation)**. Planning docs v2.0 (PRD, SRS, architecture, roadmap, risk register, ADRs) are complete. Foundation code has started: pnpm/Turbo monorepo, Fastify API (`apps/api`) with health/errors/tests, `packages/db` (pool/migrate/transactions), initial Postgres migration, Docker Compose (Postgres/Keycloak/OTel), CI + gitleaks + dependency-cruiser.
+
+**Model:** AegisPay is a technical service provider. A licensed bank/PSP holds and moves money via Raast; AegisPay provides dynamic QR / Request-to-Pay orchestration, signed webhooks, and auto-reconciliation software. AegisPay does not hold customer funds.
+
+**Not yet:** live payments, partner integration, or regulatory licence. SBP Regulatory Sandbox Cohort 2 was not applied to; next cohort under watch. Partner and counsel engagement is the current focus, with Executive Mochi as first design pilot.
+
+Roadmap: Phase 0 foundation → Phase 1 MVP with one licensed partner → pilot merchants → PSP application only with traction and capital. Execution checklist: [docs/next-steps.md](docs/next-steps.md).
+
+Start with the [Executive Verdict](docs/planning/00_README_EXECUTIVE_VERDICT.md).
 
 ## Documents
 
