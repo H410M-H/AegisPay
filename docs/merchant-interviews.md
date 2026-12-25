@@ -6,7 +6,7 @@ Questions: current payment mix; yesterday reconciliation walkthrough and time; w
 
 Signal: ≥6/20 pilot commitments and ≥30% willing to pay target price, else rethink pricing/segment.
 
-| # | Merchant | Segment | Volume | Current cost | Pain 1-5 | Price accepted | Pilot yes/no/maybe | Notes |
-|---|---|---|---|---|---|---|---|---|
-|1|Executive Mochi|e-commerce|||||||
-|2|MSNS|school fees|||||||
+| #   | Merchant        | Segment     | Volume | Current cost | Pain 1-5 | Price accepted | Pilot yes/no/maybe | Notes |
+| --- | --------------- | ----------- | ------ | ------------ | -------- | -------------- | ------------------ | ----- |
+| 1   | Executive Mochi | e-commerce  |        |              |          |                |                    |       |
+| 2   | MSNS            | school fees |        |              |          |                |                    |       |
