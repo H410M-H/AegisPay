@@ -22,7 +22,7 @@ const allowed = {
   invoicing: ['audit', 'events'],
   identity: ['audit'],
   events: ['audit', 'identity'],
-  ledger: ['audit'],
+  ledger: ['audit', 'identity'],
   connectors: ['payments', 'ledger', 'events', 'identity'],
   audit: [],
 };

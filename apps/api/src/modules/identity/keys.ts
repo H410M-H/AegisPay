@@ -52,3 +52,28 @@ export function verifyApiKey(plaintext: string, pepper: string, storedHashHex: s
 export function hasScope(scopes: readonly string[], required: string): boolean {
   return scopes.includes('*') || scopes.includes(required);
 }
+
+/**
+ * Every scope the API understands. Key creation rejects anything outside
+ * this list so a typo can never mint a silently-useless (or, worse,
+ * silently-powerful) key. `*` is the full-access scope the demo seed uses.
+ */
+export const API_KEY_SCOPES = [
+  '*',
+  'payments:read',
+  'payments:write',
+  'ledger:read',
+  'webhooks:read',
+  'webhooks:write',
+  'api_keys:read',
+  'api_keys:write',
+] as const;
+
+export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
+
+/** Least-privilege default when key creation does not name scopes. */
+export const DEFAULT_API_KEY_SCOPES: readonly string[] = [
+  'payments:read',
+  'ledger:read',
+  'webhooks:read',
+];

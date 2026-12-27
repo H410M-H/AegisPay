@@ -1,7 +1,10 @@
 export { registerPaymentRoutes } from './routes.js';
 export {
   createPaymentIntentIdempotent,
+  getCheckoutSession,
   getPaymentIntent,
+  listPaymentIntents,
+  serializeCheckoutSession,
   getPaymentIntentByPartnerReferenceForUpdate,
   serializePaymentIntent,
   transitionPaymentIntent,
@@ -13,6 +16,8 @@ export {
   type CreatePaymentIntentInput,
   type IdempotentCreateOptions,
   type IdempotentCreateResult,
+  type CheckoutSessionRow,
+  type ListPaymentIntentsOptions,
   type PaymentIntentRow,
   type SerializedPaymentIntent,
 } from './service.js';

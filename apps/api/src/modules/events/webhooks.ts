@@ -241,6 +241,48 @@ export async function listWebhookDeliveries(
     .execute();
 }
 
+/**
+ * Delivery history for one aggregate (dashboard payment detail, step 6:
+ * aggregate_type 'payment_intent', aggregate_id = pi_ id). Same tenant
+ * scoping as listWebhookDeliveries -- RLS hides other tenants' rows, so an
+ * unknown or foreign aggregate yields an empty list; the route checks the
+ * payment intent itself first and 404s there.
+ */
+export async function listWebhookDeliveriesForAggregate(
+  trx: Transaction<Database>,
+  aggregateType: string,
+  aggregateId: string,
+  limit = 100,
+): Promise<WebhookDeliveryRow[]> {
+  return trx
+    .selectFrom('events.webhook_deliveries')
+    .innerJoin(
+      'events.webhook_endpoints',
+      'events.webhook_endpoints.id',
+      'events.webhook_deliveries.endpoint_id',
+    )
+    .innerJoin('events.outbox', 'events.outbox.id', 'events.webhook_deliveries.outbox_event_id')
+    .select([
+      'events.webhook_deliveries.public_id as public_id',
+      'events.webhook_endpoints.public_id as endpoint_public_id',
+      'events.outbox.public_id as event_public_id',
+      'events.webhook_deliveries.event_type as event_type',
+      'events.webhook_deliveries.status as status',
+      'events.webhook_deliveries.attempts as attempts',
+      'events.webhook_deliveries.next_attempt_at as next_attempt_at',
+      'events.webhook_deliveries.last_attempt_at as last_attempt_at',
+      'events.webhook_deliveries.response_status as response_status',
+      'events.webhook_deliveries.last_error as last_error',
+      'events.webhook_deliveries.delivered_at as delivered_at',
+      'events.webhook_deliveries.created_at as created_at',
+    ])
+    .where('events.outbox.aggregate_type', '=', aggregateType)
+    .where('events.outbox.aggregate_id', '=', aggregateId)
+    .orderBy('events.webhook_deliveries.created_at', 'desc')
+    .limit(limit)
+    .execute();
+}
+
 export function serializeWebhookEndpoint(endpoint: WebhookEndpointRow, secret?: string) {
   return {
     id: endpoint.public_id,

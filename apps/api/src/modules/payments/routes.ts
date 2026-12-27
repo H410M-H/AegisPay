@@ -4,15 +4,21 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Deps } from '../../lib/deps.js';
 import { Errors } from '../../lib/errors.js';
+import { listWebhookDeliveriesForAggregate, serializeWebhookDelivery } from '../events/index.js';
 import { authenticate, hasScope, requireAuth, tenantOf } from '../identity/index.js';
+import { listPostingsForReference, type EntryPostingsRow } from '../ledger/index.js';
 import {
   DEFAULT_EXPIRES_IN_SECONDS,
   MAX_EXPIRES_IN_SECONDS,
   MIN_EXPIRES_IN_SECONDS,
   createPaymentIntentIdempotent,
+  getCheckoutSession,
   getPaymentIntent,
+  listPaymentIntents,
+  serializeCheckoutSession,
   serializePaymentIntent,
 } from './service.js';
+import { PAYMENT_INTENT_STATUSES } from './state-machine.js';
 
 /**
  * POST/GET /v1/payment_intents (Slice 1 step 3).
@@ -63,6 +69,52 @@ const CreatePaymentIntentHeaders = z.looseObject({
 const PaymentIntentParams = z.object({
   id: z.string().min(1).max(64),
 });
+
+const ListPaymentIntentsQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  status: z.enum(PAYMENT_INTENT_STATUSES).optional(),
+});
+
+/** Signed minor units as JSON: number when exact, decimal string beyond 2^53. */
+function amountJson(amountMinor: bigint): number | string {
+  const abs = amountMinor < 0n ? -amountMinor : amountMinor;
+  return abs <= BigInt(Number.MAX_SAFE_INTEGER)
+    ? (JSON.parse(amountMinor.toString()) as number)
+    : amountMinor.toString();
+}
+
+/** Group flat entry+posting rows into entries with their legs, in leg order. */
+function serializeLedgerEntries(rows: EntryPostingsRow[]) {
+  const entries = new Map<string, ReturnType<typeof entryShell>>();
+  function entryShell(row: EntryPostingsRow) {
+    return {
+      id: row.entry_id,
+      object: 'ledger_entry' as const,
+      template: row.template,
+      reference: row.reference,
+      created_at: row.entry_created_at.toISOString(),
+      postings: [] as Array<Record<string, unknown>>,
+    };
+  }
+  for (const row of rows) {
+    let entry = entries.get(row.entry_id);
+    if (!entry) {
+      entry = entryShell(row);
+      entries.set(row.entry_id, entry);
+    }
+    entry.postings.push({
+      id: row.posting_id.toString(),
+      object: 'ledger_posting',
+      account_id: row.account_id,
+      account_kind: row.account_kind,
+      // Signed: debit positive, credit negative (ledger/service.ts).
+      amount: amountJson(row.amount_minor),
+      currency: row.currency,
+      created_at: row.posting_created_at.toISOString(),
+    });
+  }
+  return [...entries.values()];
+}
 
 export function registerPaymentRoutes(app: FastifyInstance, deps: Deps): void {
   void app.register(async (instance) => {
@@ -148,6 +200,110 @@ export function registerPaymentRoutes(app: FastifyInstance, deps: Deps): void {
         // under RLS: one 404, existence never leaks.
         if (!intent) throw Errors.notFound('payment_intent', 'id');
         return serializePaymentIntent(intent, deps.config.PUBLIC_CHECKOUT_BASE_URL);
+      },
+    );
+
+    // Dashboard read models (step 6). All tenant-scoped via RLS; scopes:
+    // payments:read for the list and the ledger legs of a payment,
+    // webhooks:read for its delivery attempts.
+    routes.get(
+      '/v1/payment_intents',
+      { schema: { querystring: ListPaymentIntentsQuery } },
+      async (req) => {
+        const auth = requireAuth(req);
+        if (!hasScope(auth.scopes, 'payments:read')) {
+          throw Errors.forbidden('insufficient_scope', 'This API key lacks payments:read.');
+        }
+        const intents = await withTx(
+          deps.db,
+          (trx) =>
+            listPaymentIntents(trx, {
+              limit: req.query.limit,
+              ...(req.query.status ? { status: req.query.status } : {}),
+              now: deps.clock.now(),
+            }),
+          { tenant: tenantOf(auth) },
+        );
+        return {
+          object: 'list',
+          data: intents.map((intent) =>
+            serializePaymentIntent(intent, deps.config.PUBLIC_CHECKOUT_BASE_URL),
+          ),
+        };
+      },
+    );
+
+    routes.get(
+      '/v1/payment_intents/:id/ledger_postings',
+      { schema: { params: PaymentIntentParams } },
+      async (req) => {
+        const auth = requireAuth(req);
+        if (!hasScope(auth.scopes, 'payments:read')) {
+          throw Errors.forbidden('insufficient_scope', 'This API key lacks payments:read.');
+        }
+        const result = await withTx(
+          deps.db,
+          async (trx) => {
+            const intent = await getPaymentIntent(trx, req.params.id, deps.clock.now());
+            if (!intent) return null;
+            // The capture entry carries the partner_reference (step 4);
+            // RLS keeps other tenants' and unattributed suspense entries out.
+            const rows = await listPostingsForReference(trx, intent.partner_reference);
+            return { intent, rows };
+          },
+          { tenant: tenantOf(auth) },
+        );
+        if (!result) throw Errors.notFound('payment_intent', 'id');
+        return {
+          object: 'list',
+          payment_intent_id: result.intent.public_id,
+          data: serializeLedgerEntries(result.rows),
+        };
+      },
+    );
+
+    routes.get(
+      '/v1/payment_intents/:id/webhook_deliveries',
+      { schema: { params: PaymentIntentParams } },
+      async (req) => {
+        const auth = requireAuth(req);
+        if (!hasScope(auth.scopes, 'webhooks:read')) {
+          throw Errors.forbidden('insufficient_scope', 'This API key lacks webhooks:read.');
+        }
+        const deliveries = await withTx(
+          deps.db,
+          async (trx) => {
+            const intent = await getPaymentIntent(trx, req.params.id, deps.clock.now());
+            if (!intent) return null;
+            return listWebhookDeliveriesForAggregate(trx, 'payment_intent', intent.public_id);
+          },
+          { tenant: tenantOf(auth) },
+        );
+        if (!deliveries) throw Errors.notFound('payment_intent', 'id');
+        return { object: 'list', data: deliveries.map(serializeWebhookDelivery) };
+      },
+    );
+  });
+
+  // Public hosted-checkout read (step 6): no API key -- the pi_ id in the
+  // checkout URL is the capability. Separate plugin so the authenticate
+  // hook above never applies; access is only through the SECURITY DEFINER
+  // payments.checkout_session function (migration 0007), which returns
+  // checkout-safe fields for exactly one intent. Unknown id -> same 404
+  // envelope as everywhere else.
+  void app.register(async (instance) => {
+    const routes = instance.withTypeProvider<ZodTypeProvider>();
+    routes.get(
+      '/v1/checkout/:id',
+      { schema: { params: PaymentIntentParams } },
+      async (req, reply) => {
+        const session = await withTx(deps.db, (trx) =>
+          getCheckoutSession(trx, req.params.id, deps.clock.now()),
+        );
+        if (!session) throw Errors.notFound('checkout_session', 'id');
+        // Payer-facing status must never be served stale from a cache.
+        reply.header('cache-control', 'no-store');
+        return serializeCheckoutSession(session);
       },
     );
   });

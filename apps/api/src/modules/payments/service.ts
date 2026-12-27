@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import type { Database, OpMode, PaymentIntentStatus } from '../../lib/db-types.js';
 import { AppError, Errors, errorBody } from '../../lib/errors.js';
 import { ulid } from '../../lib/ids.js';
@@ -400,6 +400,92 @@ export async function transitionPaymentIntentByPartnerReference(
     .executeTakeFirst();
   if (!row) throw Errors.notFound('payment_intent', 'partner_reference');
   return applyTransition(trx, row as PaymentIntentRow, to, now);
+}
+
+export interface ListPaymentIntentsOptions {
+  limit: number;
+  status?: PaymentIntentStatus;
+  now: Date;
+}
+
+/**
+ * Newest-first payment intents visible to the current tenant context
+ * (dashboard list, step 6). Open intents at/past expiry are bulk-expired
+ * first -- the same lazy-expiry rule as getPaymentIntent, one UPDATE for
+ * the page instead of a lock per row -- so the list never shows a payable
+ * intent that has already timed out.
+ */
+export async function listPaymentIntents(
+  trx: Transaction<Database>,
+  opts: ListPaymentIntentsOptions,
+): Promise<PaymentIntentRow[]> {
+  await trx
+    .updateTable('payments.payment_intents')
+    .set({ status: 'expired', updated_at: opts.now })
+    .where('status', 'in', ['requires_payment', 'processing'])
+    .where('expires_at', '<=', opts.now)
+    .execute();
+  let query = trx
+    .selectFrom('payments.payment_intents')
+    .select(INTENT_COLUMNS)
+    .orderBy('created_at', 'desc')
+    .orderBy('id', 'desc')
+    .limit(opts.limit);
+  if (opts.status) query = query.where('status', '=', opts.status);
+  const rows = await query.execute();
+  return rows as PaymentIntentRow[];
+}
+
+export interface CheckoutSessionRow {
+  public_id: string;
+  merchant_display_name: string;
+  amount_minor: bigint;
+  currency: string;
+  status: PaymentIntentStatus;
+  order_reference: string | null;
+  partner_reference: string;
+  methods: string[];
+  mode: OpMode;
+  expires_at: Date;
+  created_at: Date;
+}
+
+/**
+ * Public hosted-checkout read (step 6): no API key, no tenant context --
+ * the pi_ id in the checkout URL is the capability. All access goes
+ * through the SECURITY DEFINER payments.checkout_session function
+ * (migration 0007), which returns only checkout-safe fields for that one
+ * intent and applies lazy expiry. Null for an unknown id.
+ */
+export async function getCheckoutSession(
+  trx: Transaction<Database>,
+  publicId: string,
+  now: Date,
+): Promise<CheckoutSessionRow | null> {
+  const { rows } = await sql<CheckoutSessionRow>`
+    select * from payments.checkout_session(${publicId}, ${now})
+  `.execute(trx);
+  return rows[0] ?? null;
+}
+
+export function serializeCheckoutSession(row: CheckoutSessionRow) {
+  return {
+    id: row.public_id,
+    object: 'checkout_session' as const,
+    status: row.status,
+    amount:
+      row.amount_minor <= BigInt(Number.MAX_SAFE_INTEGER)
+        ? (JSON.parse(row.amount_minor.toString()) as number)
+        : row.amount_minor.toString(),
+    currency: row.currency,
+    merchant_name: row.merchant_display_name,
+    order_reference: row.order_reference,
+    partner_reference: row.partner_reference,
+    methods: row.methods,
+    livemode: row.mode === 'live',
+    expires_at: row.expires_at.toISOString(),
+    created_at: row.created_at.toISOString(),
+  };
 }
 
 async function applyTransition(

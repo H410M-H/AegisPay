@@ -17,6 +17,7 @@ export {
   deleteWebhookEndpoint,
   getWebhookEndpoint,
   listWebhookDeliveries,
+  listWebhookDeliveriesForAggregate,
   listWebhookEndpoints,
   rotateWebhookEndpointSecret,
   serializeWebhookDelivery,
