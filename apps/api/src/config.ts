@@ -25,6 +25,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (cfg.NODE_ENV === 'production') {
     if (cfg.API_KEY_PEPPER.startsWith('dev-only'))
       throw new Error('API_KEY_PEPPER must be set in production');
+    if (cfg.SIMULATOR_SIGNING_SECRET.startsWith('sim-test'))
+      throw new Error('SIMULATOR_SIGNING_SECRET must be set in production');
     if (/^0+$/.test(cfg.DATA_KEY)) throw new Error('DATA_KEY must be set in production');
   }
   return cfg;

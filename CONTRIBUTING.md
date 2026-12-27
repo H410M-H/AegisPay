@@ -13,7 +13,8 @@ pnpm install
 docker compose -f infra/compose/docker-compose.yml up -d   # or use a local PostgreSQL 16
 cp .env.example .env
 pnpm db:reset          # drop, recreate and migrate aegis_dev
-pnpm db:seed           # reference data (demo merchant/test keys land with Slice 1 identity)
+pnpm db:seed           # reference data + demo merchant; prints its test API key once
+                       # (re-runs mint nothing; `pnpm db:seed -- --rotate` replaces the key)
 pnpm --filter @aegis/api dev
 ```
 

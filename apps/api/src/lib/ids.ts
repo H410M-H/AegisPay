@@ -27,6 +27,7 @@ export const IdPrefix = {
   invoice: 'inv',
   request: 'req',
   merchant: 'mer',
+  apiKey: 'key',
   customer: 'cus',
   breakItem: 'brk',
   kyb: 'kyb',
