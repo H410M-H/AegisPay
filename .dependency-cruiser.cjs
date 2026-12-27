@@ -21,7 +21,7 @@ const allowed = {
   risk: ['events', 'audit'],
   invoicing: ['audit', 'events'],
   identity: ['audit'],
-  events: ['audit'],
+  events: ['audit', 'identity'],
   ledger: ['audit'],
   connectors: ['payments', 'ledger', 'events', 'identity'],
   audit: [],

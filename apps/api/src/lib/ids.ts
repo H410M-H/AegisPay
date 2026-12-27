@@ -23,6 +23,7 @@ export const IdPrefix = {
   refund: 're',
   event: 'evt',
   webhookEndpoint: 'we',
+  webhookDelivery: 'whd',
   settlement: 'st',
   invoice: 'inv',
   request: 'req',

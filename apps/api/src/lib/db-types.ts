@@ -173,6 +173,48 @@ export interface OutboxTable {
   published_at: NullableTimestamp;
 }
 
+export type WebhookEndpointStatus = 'enabled' | 'disabled';
+
+export interface WebhookEndpointsTable {
+  id: Generated<string>;
+  public_id: string;
+  merchant_id: string;
+  mode: OpMode;
+  url: string;
+  description: string | null;
+  enabled_events: Generated<string[]>;
+  status: Generated<WebhookEndpointStatus>;
+  /** AES-256-GCM ciphertext (v1:iv:tag:ct); never serialize to API clients. */
+  secret_encrypted: string;
+  secret_prefix: string;
+  deleted_at: NullableTimestamp;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export type WebhookDeliveryStatus = 'pending' | 'succeeded' | 'dead_letter';
+
+export interface WebhookDeliveriesTable {
+  id: Generated<string>;
+  public_id: string;
+  outbox_event_id: string;
+  endpoint_id: string;
+  merchant_id: string;
+  mode: OpMode;
+  event_type: string;
+  status: Generated<WebhookDeliveryStatus>;
+  attempts: Generated<number>;
+  next_attempt_at: Timestamp;
+  last_attempt_at: NullableTimestamp;
+  claim_token: string | null;
+  claimed_until: NullableTimestamp;
+  response_status: number | null;
+  last_error: string | null;
+  delivered_at: NullableTimestamp;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
 export interface Database {
   'identity.merchants': MerchantsTable;
   'identity.api_keys': ApiKeysTable;
@@ -185,4 +227,6 @@ export interface Database {
   'http.idempotency_keys': IdempotencyKeysTable;
   'connectors.partner_notifications': PartnerNotificationsTable;
   'events.outbox': OutboxTable;
+  'events.webhook_endpoints': WebhookEndpointsTable;
+  'events.webhook_deliveries': WebhookDeliveriesTable;
 }

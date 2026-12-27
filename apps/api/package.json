@@ -10,7 +10,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "seed": "tsx src/seed.ts"
+    "seed": "tsx src/seed.ts",
+    "example:webhook-receiver": "tsx src/examples/webhook-receiver.ts"
   },
   "dependencies": {
     "@aegis/db": "workspace:*",
