@@ -364,6 +364,28 @@ export async function transitionPaymentIntent(
   return applyTransition(trx, row as PaymentIntentRow, to, now);
 }
 
+/**
+ * Fetch and lock an intent by partner reference, or null when no intent
+ * with that reference is visible in the current context. The step 4
+ * connector runs as worker_role with a mode-only context, so an intent in
+ * the other mode is invisible here and its callback is treated as an
+ * unknown reference (suspense) -- a test-mode partner can never succeed a
+ * live intent. The row lock serializes concurrent callbacks for the same
+ * intent; transitions then go through transitionPaymentIntent.
+ */
+export async function getPaymentIntentByPartnerReferenceForUpdate(
+  trx: Transaction<Database>,
+  partnerReference: string,
+): Promise<PaymentIntentRow | null> {
+  const row = await trx
+    .selectFrom('payments.payment_intents')
+    .select(INTENT_COLUMNS)
+    .where('partner_reference', '=', partnerReference)
+    .forUpdate()
+    .executeTakeFirst();
+  return row ? (row as PaymentIntentRow) : null;
+}
+
 export async function transitionPaymentIntentByPartnerReference(
   trx: Transaction<Database>,
   partnerReference: string,

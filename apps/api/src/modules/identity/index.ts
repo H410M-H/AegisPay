@@ -3,6 +3,7 @@ export { generateApiKey, hashApiKey, hasScope, parseApiKey, verifyApiKey } from 
 export { registerIdentityRoutes } from './routes.js';
 export {
   createApiKey,
+  getMerchantPlatformFeeBps,
   revokeApiKey,
   seedDemoMerchant,
   DEMO_MERCHANT_SLUG,

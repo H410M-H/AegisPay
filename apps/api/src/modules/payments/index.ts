@@ -2,6 +2,7 @@ export { registerPaymentRoutes } from './routes.js';
 export {
   createPaymentIntentIdempotent,
   getPaymentIntent,
+  getPaymentIntentByPartnerReferenceForUpdate,
   serializePaymentIntent,
   transitionPaymentIntent,
   transitionPaymentIntentByPartnerReference,
