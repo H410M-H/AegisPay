@@ -193,3 +193,80 @@ export async function listEntryPostings(trx: Transaction<Database>, entryId: str
     .orderBy('id')
     .execute();
 }
+
+export interface BalanceRow {
+  account_id: string;
+  kind: LedgerAccountKind;
+  currency: string;
+  /** Normal-direction balance (credit-normal for merchant_payable). */
+  normal_balance_minor: bigint;
+}
+
+/**
+ * Balances of the tenant's own accounts (dashboard, step 6): RLS on
+ * balances + accounts means this is exactly the merchant's payable
+ * account(s) in the current mode -- platform balances stay operations
+ * data. Read straight from ledger.balances, so dashboard numbers match
+ * SQL by construction.
+ */
+export async function listBalances(trx: Transaction<Database>): Promise<BalanceRow[]> {
+  return trx
+    .selectFrom('ledger.balances')
+    .innerJoin('ledger.accounts', 'ledger.accounts.id', 'ledger.balances.account_id')
+    .select([
+      'ledger.accounts.id as account_id',
+      'ledger.accounts.kind as kind',
+      'ledger.accounts.currency as currency',
+      'ledger.balances.normal_balance_minor as normal_balance_minor',
+    ])
+    .orderBy('ledger.accounts.currency')
+    .orderBy('ledger.accounts.kind')
+    .execute();
+}
+
+export interface EntryPostingsRow {
+  entry_id: string;
+  template: string;
+  reference: string | null;
+  entry_created_at: Date;
+  posting_id: bigint;
+  account_id: string;
+  /** Null only if the account is invisible; platform kinds are readable since 0007. */
+  account_kind: LedgerAccountKind | null;
+  amount_minor: bigint;
+  currency: string;
+  posting_created_at: Date;
+}
+
+/**
+ * Every entry (with legs) the tenant owns under one reference -- for a
+ * payment intent that is its partner_reference, which the capture entry
+ * carries (connectors/service.ts). Suspense entries for the same reference
+ * are unattributed (merchant_id null) and stay invisible here, as they
+ * should: they are operations data, not the merchant's books.
+ */
+export async function listPostingsForReference(
+  trx: Transaction<Database>,
+  reference: string,
+): Promise<EntryPostingsRow[]> {
+  return trx
+    .selectFrom('ledger.entries')
+    .innerJoin('ledger.postings', 'ledger.postings.entry_id', 'ledger.entries.id')
+    .leftJoin('ledger.accounts', 'ledger.accounts.id', 'ledger.postings.account_id')
+    .select([
+      'ledger.entries.id as entry_id',
+      'ledger.entries.template as template',
+      'ledger.entries.reference as reference',
+      'ledger.entries.created_at as entry_created_at',
+      'ledger.postings.id as posting_id',
+      'ledger.postings.account_id as account_id',
+      'ledger.accounts.kind as account_kind',
+      'ledger.postings.amount_minor as amount_minor',
+      'ledger.postings.currency as currency',
+      'ledger.postings.created_at as posting_created_at',
+    ])
+    .where('ledger.entries.reference', '=', reference)
+    .orderBy('ledger.entries.created_at')
+    .orderBy('ledger.postings.id')
+    .execute();
+}

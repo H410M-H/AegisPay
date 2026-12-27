@@ -1,5 +1,14 @@
 export { authenticate, requireAuth, tenantOf, type AuthContext } from './auth.js';
-export { generateApiKey, hashApiKey, hasScope, parseApiKey, verifyApiKey } from './keys.js';
+export {
+  generateApiKey,
+  hashApiKey,
+  hasScope,
+  parseApiKey,
+  verifyApiKey,
+  API_KEY_SCOPES,
+  DEFAULT_API_KEY_SCOPES,
+  type ApiKeyScope,
+} from './keys.js';
 export { registerIdentityRoutes } from './routes.js';
 export {
   createApiKey,

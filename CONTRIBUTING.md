@@ -18,6 +18,25 @@ pnpm db:seed           # reference data + demo merchant; prints its test API key
 pnpm --filter @aegis/api dev
 ```
 
+### Clickable Slice 1 demo (checkout + dashboard)
+
+With Postgres migrated and seeded as above, run each in its own terminal
+(the dashboard key is the test key `pnpm db:seed` printed):
+
+```bash
+pnpm --filter @aegis/api dev                                   # API :4000
+pnpm --filter @aegis/api worker                                # webhook relay
+pnpm --filter @aegis/simulator dev                             # stand-in partner :4010
+pnpm --filter @aegis/web-checkout dev                          # hosted checkout :3002
+AEGISPAY_API_KEY=sk_test_... pnpm --filter @aegis/web-dashboard dev   # dashboard :3000
+```
+
+Open http://localhost:3000, sign in with the demo login stub (any
+password; real auth is Phase 1), create a payment, then either open its
+hosted checkout link or press **Simulate payment** and watch the status,
+ledger postings and webhook attempts update. `API_URL` / `SIMULATOR_URL`
+override the default service URLs for the web apps.
+
 ## Everyday commands
 
 | Command           | What it does                                                                                 |

@@ -10,3 +10,4 @@ coverage/
 .blobstore/
 playwright-report/
 test-results/
+*.tsbuildinfo

@@ -5,6 +5,7 @@ import { ulid } from '../lib/ids.js';
 import { registerConnectorRoutes } from '../modules/connectors/index.js';
 import { registerWebhookRoutes } from '../modules/events/index.js';
 import { registerIdentityRoutes } from '../modules/identity/index.js';
+import { registerLedgerRoutes } from '../modules/ledger/index.js';
 import { registerPaymentRoutes } from '../modules/payments/index.js';
 import { registerErrorHandling } from './errors.js';
 import { registerHealthRoutes } from './health.js';
@@ -47,6 +48,7 @@ export async function buildApp(deps: Deps, opts: BuildAppOptions = {}): Promise<
   registerHealthRoutes(app, deps);
   registerIdentityRoutes(app, deps);
   registerPaymentRoutes(app, deps);
+  registerLedgerRoutes(app, deps);
   registerConnectorRoutes(app, deps);
   registerWebhookRoutes(app, deps);
   return app;
