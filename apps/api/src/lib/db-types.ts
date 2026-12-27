@@ -84,6 +84,50 @@ export interface LedgerBalancesTable {
   updated_at: Timestamp;
 }
 
+export interface CurrenciesTable {
+  code: string;
+  /** Minor-unit exponent: 2 for PKR (100 paisa = 1 rupee), 0 for JPY. */
+  exponent: number;
+  name: string;
+}
+
+export type PaymentIntentStatus =
+  'requires_payment' | 'processing' | 'succeeded' | 'failed' | 'expired';
+
+export interface PaymentIntentsTable {
+  id: Generated<string>;
+  public_id: string;
+  merchant_id: string;
+  mode: OpMode;
+  /** Positive minor units. Never a float. */
+  amount_minor: bigint;
+  currency: string;
+  status: Generated<PaymentIntentStatus>;
+  order_reference: string | null;
+  partner_reference: string;
+  methods: Generated<string[]>;
+  metadata: Generated<Record<string, string>>;
+  expires_at: ColumnType<Date, Date | string, Date | string>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface IdempotencyKeysTable {
+  id: Generated<string>;
+  merchant_id: string;
+  mode: OpMode;
+  idempotency_key: string;
+  request_method: string;
+  request_path: string;
+  request_hash: string;
+  /** Null until the claiming transaction stores the response. */
+  response_status: number | null;
+  /** Exact response bytes, replayed verbatim. */
+  response_body: string | null;
+  created_at: Timestamp;
+  expires_at: ColumnType<Date, Date | string, Date | string>;
+}
+
 export interface Database {
   'identity.merchants': MerchantsTable;
   'identity.api_keys': ApiKeysTable;
@@ -91,4 +135,7 @@ export interface Database {
   'ledger.entries': LedgerEntriesTable;
   'ledger.postings': LedgerPostingsTable;
   'ledger.balances': LedgerBalancesTable;
+  'ref.currencies': CurrenciesTable;
+  'payments.payment_intents': PaymentIntentsTable;
+  'http.idempotency_keys': IdempotencyKeysTable;
 }
