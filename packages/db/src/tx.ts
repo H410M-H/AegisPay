@@ -5,7 +5,12 @@ import { isRetryableTxError } from './errors.js';
 export type AppRole = 'app_role' | 'worker_role' | 'backoffice_role';
 
 export interface TenantContext {
-  merchantId: string;
+  /**
+   * Omit for a mode-only context (connector/worker work that is not yet
+   * attributed to a merchant, e.g. a suspense receipt for an unknown
+   * reference). Tenant RLS policies then match no merchant rows.
+   */
+  merchantId?: string;
   mode: 'test' | 'live';
 }
 
@@ -38,7 +43,7 @@ export async function withTx<DB, T>(
         .execute(async (trx) => {
           await sql`select set_config('role', ${role}, true)`.execute(trx);
           if (opts.tenant) {
-            await sql`select set_config('app.merchant_id', ${opts.tenant.merchantId}, true),
+            await sql`select set_config('app.merchant_id', ${opts.tenant.merchantId ?? ''}, true),
                              set_config('app.mode', ${opts.tenant.mode}, true)`.execute(trx);
           }
           return fn(trx);
