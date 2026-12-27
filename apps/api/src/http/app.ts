@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import type { Deps } from '../lib/deps.js';
 import { ulid } from '../lib/ids.js';
+import { registerIdentityRoutes } from '../modules/identity/index.js';
 import { registerErrorHandling } from './errors.js';
 import { registerHealthRoutes } from './health.js';
 
@@ -41,5 +42,6 @@ export async function buildApp(deps: Deps, opts: BuildAppOptions = {}): Promise<
   });
   registerErrorHandling(app);
   registerHealthRoutes(app, deps);
+  registerIdentityRoutes(app, deps);
   return app;
 }

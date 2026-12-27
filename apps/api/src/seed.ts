@@ -1,14 +1,16 @@
-import { createPool } from '@aegis/db';
+import { createDb, createPool } from '@aegis/db';
 import { loadConfig } from './config.js';
+import type { Database } from './lib/db-types.js';
+import { seedDemoMerchant } from './modules/identity/index.js';
 
 /**
- * Phase 0 seed: reference data only.
+ * Development seed: currency reference data plus the demo merchant with one
+ * test API key (Slice 1 step 1).
  *
- * There are no identity/merchant/API-key tables yet (Slice 1, step 1), so this
- * deliberately does NOT invent a demo merchant or test keys. It idempotently
- * ensures the currency reference rows from migration 0001 exist, verifies the
- * database has been migrated, and says plainly what is not seeded yet.
- * Safe to run repeatedly; refuses to run in production.
+ * Idempotent: re-running creates no new merchant and mints no new key. The
+ * key secret is printed exactly once, when minted; it is stored only as a
+ * peppered hash and cannot be shown again. Pass `--rotate` to revoke the
+ * demo test key and mint a replacement (printed once). Refuses production.
  */
 const CURRENCIES: ReadonlyArray<readonly [string, number, string]> = [
   ['PKR', 2, 'Pakistani rupee'],
@@ -20,6 +22,7 @@ const CURRENCIES: ReadonlyArray<readonly [string, number, string]> = [
 ];
 
 async function main(): Promise<void> {
+  const rotate = process.argv.includes('--rotate');
   const config = loadConfig();
   if (config.NODE_ENV === 'production') {
     throw new Error('db:seed is a development command and refuses to run in production');
@@ -32,11 +35,13 @@ async function main(): Promise<void> {
   });
   try {
     const migrated = await pool.query<{ exists: boolean }>(
-      `select to_regclass('ref.currencies') is not null as exists`,
+      `select to_regclass('ref.currencies') is not null
+          and to_regclass('identity.merchants') is not null
+          and to_regclass('identity.api_keys') is not null as exists`,
     );
     if (migrated.rows[0]?.exists !== true) {
       throw new Error(
-        'ref.currencies is missing — run `pnpm db:migrate` (or `pnpm db:reset`) first',
+        'identity/ref tables are missing — run `pnpm db:migrate` (or `pnpm db:reset`) first',
       );
     }
 
@@ -57,10 +62,23 @@ async function main(): Promise<void> {
       `Seeded reference data: ref.currencies now has ${count.rows[0]?.count ?? '?'} rows ` +
         `(${CURRENCIES.map(([code]) => code).join(', ')}).`,
     );
-    console.log(
-      'Note: no demo merchant or test API keys yet — identity tables land in Slice 1 step 1, ' +
-        'and this seed will create them then.',
-    );
+
+    const db = createDb<Database>(pool);
+    const demo = await seedDemoMerchant(db, config.API_KEY_PEPPER, { rotate });
+    console.log(`Demo merchant: ${demo.merchantPublicId} (slug: ${demo.slug}, test mode).`);
+    if (demo.apiKeyPlaintext) {
+      console.log(
+        demo.rotated
+          ? 'Rotated demo test API key (previous key revoked). New key, shown once:'
+          : 'Demo test API key, shown once — store it now, it cannot be recovered:',
+      );
+      console.log(demo.apiKeyPlaintext);
+    } else {
+      console.log(
+        'Demo test API key already exists; its secret is not stored and cannot be ' +
+          'shown again. Run `pnpm db:seed -- --rotate` to revoke it and mint a new one.',
+      );
+    }
   } finally {
     await pool.end();
   }
