@@ -9,10 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  # Honest nightly: runs the tests and first-run path that actually exist today.
-  # When Slice 1 lands ledger property tests (src/modules/ledger), add a
-  # dedicated job here running them at PROPERTY_RUNS=100000 — do not point a
-  # job at a path that does not exist.
+  # Honest nightly: runs the tests and first-run path that actually exist today,
+  # plus the ledger property suite at PROPERTY_RUNS=100000 (Slice 1 step 2;
+  # CI runs the same suite at the 10000-run default).
   deep-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -37,6 +36,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Full test suite (unit + integration, as it exists today)
         run: pnpm test
+      - name: Ledger property tests at 100k runs
+        env:
+          PROPERTY_RUNS: '100000'
+        run: pnpm --filter @aegis/api run test src/modules/ledger/ledger.test.ts
       - name: First-run path — reset, migrate, seed twice (must be idempotent)
         run: |
           pnpm db:reset
