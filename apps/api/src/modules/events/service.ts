@@ -3,13 +3,14 @@ import type { Database, OpMode } from '../../lib/db-types.js';
 import { IdPrefix, publicId } from '../../lib/ids.js';
 
 /**
- * Transactional outbox (Slice 1 step 4; relay + webhooks are step 5).
+ * Transactional outbox (Slice 1 step 4; relay + webhooks landed in step 5).
  *
  * insertOutboxEvent must run inside the caller's transaction -- the same
  * transaction that performs the state change the event describes -- so an
  * event exists if and only if the change committed. The connector is the
- * first writer; the step 5 worker will claim unpublished rows with
- * FOR UPDATE SKIP LOCKED and set published_at after delivery.
+ * first writer; the step 5 relay (relay.ts) claims unpublished rows with
+ * FOR UPDATE SKIP LOCKED, fans them out to webhook deliveries, and sets
+ * published_at in the same transaction.
  *
  * Payload amounts are minor units as JSON numbers when safely
  * representable, decimal strings beyond that (never floats); callers

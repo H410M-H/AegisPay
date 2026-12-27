@@ -11,6 +11,9 @@ const ConfigSchema = z.object({
   SIMULATOR_URL: z.string().url().default('http://localhost:4010'),
   SIMULATOR_SIGNING_SECRET: z.string().min(16).default('sim-test-signing-secret-0001'),
   BLOBSTORE_DIR: z.string().default('.blobstore'),
+  WORKER_POLL_MS: z.coerce.number().int().positive().default(1000),
+  WEBHOOK_MAX_ATTEMPTS: z.coerce.number().int().positive().max(100).default(8),
+  WEBHOOK_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
   DATA_KEY: z
     .string()
     .regex(/^[0-9a-f]{64}$/, 'DATA_KEY must be 32 bytes hex')
