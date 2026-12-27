@@ -22,6 +22,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@aegis/simulator": "workspace:*",
     "fast-check": "^5.0.1"
   }
 }

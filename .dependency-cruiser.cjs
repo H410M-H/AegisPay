@@ -23,7 +23,7 @@ const allowed = {
   identity: ['audit'],
   events: ['audit'],
   ledger: ['audit'],
-  connectors: [],
+  connectors: ['payments', 'ledger', 'events', 'identity'],
   audit: [],
 };
 const modules = Object.keys(allowed).filter((m) => m !== 'http');

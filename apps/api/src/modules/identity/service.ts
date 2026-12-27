@@ -69,6 +69,25 @@ export async function revokeApiKey(
   return rows.length > 0;
 }
 
+/**
+ * Platform fee rate for a merchant, read inside the caller's transaction.
+ * The transaction's tenant context must already be that merchant: RLS on
+ * identity.merchants hides every other merchant (worker_role holds only a
+ * column SELECT grant for this lookup, migration 0005). Returns null when
+ * the merchant is not visible in the current context.
+ */
+export async function getMerchantPlatformFeeBps(
+  trx: Transaction<Database>,
+  merchantId: string,
+): Promise<number | null> {
+  const row = await trx
+    .selectFrom('identity.merchants')
+    .select(['id', 'platform_fee_bps'])
+    .where('id', '=', merchantId)
+    .executeTakeFirst();
+  return row ? row.platform_fee_bps : null;
+}
+
 export const DEMO_MERCHANT_SLUG = 'demo-store';
 
 export interface SeedDemoResult {

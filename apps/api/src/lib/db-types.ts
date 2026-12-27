@@ -128,6 +128,51 @@ export interface IdempotencyKeysTable {
   expires_at: ColumnType<Date, Date | string, Date | string>;
 }
 
+export type PartnerNotificationDisposition =
+  | 'applied'
+  | 'suspense_unknown_reference'
+  | 'suspense_amount_mismatch'
+  | 'suspense_intent_terminal'
+  | 'suspense_late_beyond_grace';
+
+export interface PartnerNotificationsTable {
+  id: Generated<string>;
+  partner: 'simulator';
+  partner_event_id: string;
+  mode: OpMode;
+  partner_reference: string;
+  amount_minor: bigint;
+  currency: string;
+  /** SHA-256 hex of the exact signed request body bytes. */
+  payload_hash: string;
+  payload: Record<string, unknown>;
+  /** Null only inside the claiming transaction; set before commit. */
+  disposition: PartnerNotificationDisposition | null;
+  flagged: Generated<boolean>;
+  flag_reason: string | null;
+  merchant_id: string | null;
+  payment_intent_id: string | null;
+  ledger_entry_id: string | null;
+  outbox_event_id: string | null;
+  received_at: Timestamp;
+  processed_at: NullableTimestamp;
+}
+
+export interface OutboxTable {
+  id: Generated<string>;
+  public_id: string;
+  /** Null for unattributed (operations) events. */
+  merchant_id: string | null;
+  mode: OpMode;
+  aggregate_type: string;
+  aggregate_id: string;
+  event_type: string;
+  payload: Record<string, unknown>;
+  dedupe_key: string | null;
+  created_at: Timestamp;
+  published_at: NullableTimestamp;
+}
+
 export interface Database {
   'identity.merchants': MerchantsTable;
   'identity.api_keys': ApiKeysTable;
@@ -138,4 +183,6 @@ export interface Database {
   'ref.currencies': CurrenciesTable;
   'payments.payment_intents': PaymentIntentsTable;
   'http.idempotency_keys': IdempotencyKeysTable;
+  'connectors.partner_notifications': PartnerNotificationsTable;
+  'events.outbox': OutboxTable;
 }
