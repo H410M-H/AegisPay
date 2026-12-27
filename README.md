@@ -8,13 +8,22 @@ In Phases 0-2 AegisPay is a technical service provider: licensed partners (a ban
 
 ## Status — December 2026
 
-AegisPay is in **Phase 0 (foundation)**. Planning docs v2.0 (PRD, SRS, architecture, roadmap, risk register, ADRs) are complete. Foundation code has started: pnpm/Turbo monorepo, Fastify API (`apps/api`) with health/errors/tests, `packages/db` (pool/migrate/transactions), initial Postgres migration, Docker Compose (Postgres/Keycloak/OTel), CI + gitleaks + dependency-cruiser.
+AegisPay is in **Phase 0**, with **Slice 1 (thin end-to-end payment) built against the in-repo simulator only**. What exists today, in test mode: identity (merchants, hashed API keys, tenant RLS), a database-enforced double-entry ledger with property tests, payment intents with idempotency, a payment simulator that delivers HMAC-signed partner callbacks (with fault injection: duplicates, forged signatures, unknown references, amount mismatch), a transactional outbox with signed webhook delivery and retries, hosted checkout, and a merchant dashboard (demo login stub; real auth is Phase 1).
 
-**Model:** AegisPay is a technical service provider. A licensed bank/PSP holds and moves money via Raast; AegisPay provides dynamic QR / Request-to-Pay orchestration, signed webhooks, and auto-reconciliation software. AegisPay does not hold customer funds.
+**Simulator only — read this before believing any demo:** there is **no licensed partner integration, no Raast connection, no live payments and no real money movement**. The "partner" in every flow is `apps/simulator`, a test stand-in that mints signed "paid" callbacks; it refuses to run in production and the API refuses live-mode simulator notifications. AegisPay does not hold customer funds and has no regulatory licence. SBP Regulatory Sandbox Cohort 2 was not applied to; the next cohort is under watch. Partner and counsel engagement remains the gate before anything live (see [docs/next-steps.md](docs/next-steps.md)).
 
-**Not yet:** live payments, partner integration, or regulatory licence. SBP Regulatory Sandbox Cohort 2 was not applied to; next cohort under watch. Partner and counsel engagement is the current focus, with Executive Mochi as first design pilot.
+**Model:** AegisPay is a technical service provider. A licensed bank/PSP will hold and move money via Raast; AegisPay provides dynamic QR / Request-to-Pay orchestration, signed webhooks, and auto-reconciliation software.
 
-Roadmap: Phase 0 foundation → Phase 1 MVP with one licensed partner → pilot merchants → PSP application only with traction and capital. Execution checklist: [docs/next-steps.md](docs/next-steps.md).
+Roadmap: Phase 0 foundation + Slice 1 simulator demo → Phase 1 MVP with one licensed partner → pilot merchants → PSP application only with traction and capital.
+
+## Run the demo
+
+```bash
+pnpm install   # only needed once; `pnpm demo` also does this if node_modules is missing
+pnpm demo
+```
+
+One command: starts Postgres (Docker Compose, Postgres service only — or uses `DATABASE_URL` / a local PostgreSQL if Docker is unavailable), resets/migrates/seeds a demo database, starts the API, webhook worker, simulator, checkout and dashboard, then runs a scripted payment plus the four safety scenarios (duplicate notification ×5, forged signature, unknown reference → suspense, idempotent replay) with PASS/FAIL output, and prints the URLs and the seeded test key. Services keep running until Ctrl-C; `pnpm demo:check` exits after the scenarios for CI. Details and fallbacks: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Start with the [Executive Verdict](docs/planning/00_README_EXECUTIVE_VERDICT.md).
 

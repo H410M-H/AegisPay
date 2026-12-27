@@ -3,10 +3,46 @@
 ## Prerequisites
 
 - Node.js 22 LTS and pnpm 10 (`corepack enable`)
-- PostgreSQL 16, either local or from `infra/compose`
-- Docker with Compose, for the full local stack
+- PostgreSQL 16 — via Docker Compose (`infra/compose`), a local install, or any
+  reachable instance you point `DATABASE_URL` at. Docker is optional.
 
-## First run
+## One-command demo (Slice 1)
+
+```bash
+pnpm demo          # scripted payment + 4 safety scenarios, then services stay up
+pnpm demo:check    # same, but exits afterwards (0 = all pass) — for CI/scripts
+```
+
+`pnpm demo` (`scripts/demo.mjs`) works from a clean clone: it installs
+dependencies if `node_modules` is missing, builds, brings up Postgres,
+resets/migrates/seeds the demo database, starts the API (:4000), webhook
+worker, simulator (:4010), checkout (:3002) and dashboard (:3000), registers
+a webhook endpoint against its own signature-verifying receiver (:4020),
+then runs one scripted payment end to end plus the four safety scenarios —
+duplicate notification ×5 (2 parallel) → one ledger entry/event, forged
+signature → 401 with no state change, unknown reference → suspense, and
+idempotent intent replay → byte-identical response — printing PASS/FAIL per
+scenario, then the URLs and the seeded test key. Ctrl-C stops the services.
+**Simulator only:** no partner, no Raast, no real money.
+
+Postgres selection, in order:
+
+1. `DATABASE_URL` set in the shell or `.env` → used as-is, Docker skipped.
+2. Docker available → `docker compose up -d postgres` (Postgres only, not
+   the full stack). The container is left running afterwards;
+   `docker compose -f infra/compose/docker-compose.yml down` stops it.
+3. Otherwise → the local PostgreSQL from `.env.example` defaults. If none
+   is reachable the demo stops and prints these options instead of failing
+   obscurely: install Docker, start a local PostgreSQL 16 matching
+   `.env.example`, or set `DATABASE_URL` to a reachable instance.
+
+Safety rails: the demo refuses `NODE_ENV=production`, refuses to reset a
+database whose name does not contain `dev`/`demo`/`test` (override with
+`DEMO_ALLOW_RESET=1`), and refuses to start if any of its ports is already
+in use (override with `API_PORT`, `SIMULATOR_URL`, `CHECKOUT_PORT`,
+`DASHBOARD_PORT`, `WEBHOOK_RECEIVER_PORT`).
+
+## First run (manual)
 
 ```bash
 pnpm install
@@ -39,13 +75,15 @@ override the default service URLs for the web apps.
 
 ## Everyday commands
 
-| Command           | What it does                                                                                 |
-| ----------------- | -------------------------------------------------------------------------------------------- |
-| `pnpm typecheck`  | Strict TypeScript across the workspace                                                       |
-| `pnpm lint`       | ESLint (including money rules) plus module-boundary checks                                   |
-| `pnpm test`       | Unit and integration tests against `TEST_DATABASE_URL` (property tests land with the ledger) |
-| `pnpm db:migrate` | Apply new migrations and changed repeatable functions                                        |
-| `pnpm format`     | Prettier                                                                                     |
+| Command           | What it does                                                                |
+| ----------------- | --------------------------------------------------------------------------- |
+| `pnpm typecheck`  | Strict TypeScript across the workspace                                      |
+| `pnpm lint`       | ESLint (including money rules) plus module-boundary checks                  |
+| `pnpm demo`       | One-command Slice 1 demo: scripted payment + 4 safety scenarios (see above) |
+| `pnpm demo:check` | Same demo, exits after the scenarios with a pass/fail code                  |
+| `pnpm test`       | Unit, property and integration tests against `TEST_DATABASE_URL`            |
+| `pnpm db:migrate` | Apply new migrations and changed repeatable functions                       |
+| `pnpm format`     | Prettier                                                                    |
 
 ## Ground rules (from `docs/planning/04_IMPLEMENTATION_PLAN.md`)
 
