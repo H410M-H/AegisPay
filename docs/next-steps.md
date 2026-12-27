@@ -15,8 +15,8 @@ Date: 25 December 2026. Sandbox Cohort 2 not submitted. TSP model only; licensed
 
 - [ ] Send partner outreach to 8–10 targets (approval per recipient)
 - [ ] Run first 10 merchant pricing interviews
-- [ ] Payment simulator + fault injection demo
-- [ ] Ledger/idempotency property tests green
+- [x] Payment simulator + fault injection demo (`pnpm demo`, Slice 1 step 7 — simulator only, no partner/Raast)
+- [x] Ledger/idempotency property tests green (Slice 1 steps 2–3; nightly runs the ledger property suite)
 - [ ] Entity basics per counsel/accountant
 - [ ] Gate review: partner replies, counsel engaged, interview signal
 
