@@ -225,4 +225,20 @@ describe('identity auth (Slice 1 step 1 acceptance)', () => {
     });
     expect(newKey.statusCode).toBe(200);
   });
+
+  it('bootstrap seed replaces a mismatched active key and is idempotent when matching', async () => {
+    const first = await seedDemoMerchant(db, deps.config.API_KEY_PEPPER);
+    const bootstrapKey = `sk_test_${'b'.repeat(60)}`;
+    const bootstrapped = await seedDemoMerchant(db, deps.config.API_KEY_PEPPER, { bootstrapKey });
+    expect(bootstrapped.merchantPublicId).toBe(first.merchantPublicId);
+    expect(bootstrapped.rotated).toBe(true);
+    expect(bootstrapped.apiKeyPlaintext).toBeNull();
+
+    const app = await testApp(deps);
+    const ok = await app.inject({ url: '/v1/merchant', headers: bearer(bootstrapKey) });
+    expect(ok.statusCode).toBe(200);
+
+    const again = await seedDemoMerchant(db, deps.config.API_KEY_PEPPER, { bootstrapKey });
+    expect(again.rotated).toBe(false);
+  });
 });

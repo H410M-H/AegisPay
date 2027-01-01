@@ -36,3 +36,22 @@ describe('loadConfig production guards', () => {
     );
   });
 });
+
+describe('loadConfig bootstrap key', () => {
+  it('accepts a well-formed sk_test_ bootstrap key and treats empty as unset', () => {
+    const key = `sk_test_${'a'.repeat(60)}`;
+    expect(loadConfig({ AEGISPAY_BOOTSTRAP_API_KEY: key }).AEGISPAY_BOOTSTRAP_API_KEY).toBe(key);
+    expect(
+      loadConfig({ AEGISPAY_BOOTSTRAP_API_KEY: '' }).AEGISPAY_BOOTSTRAP_API_KEY,
+    ).toBeUndefined();
+  });
+
+  it('rejects a malformed bootstrap key loudly at start-up', () => {
+    expect(() => loadConfig({ AEGISPAY_BOOTSTRAP_API_KEY: 'sk_test_short' })).toThrow(
+      /exactly 60 lowercase hex/,
+    );
+    expect(() => loadConfig({ AEGISPAY_BOOTSTRAP_API_KEY: `sk_live_${'a'.repeat(60)}` })).toThrow(
+      /exactly 60 lowercase hex/,
+    );
+  });
+});

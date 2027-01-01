@@ -44,7 +44,7 @@ WORKDIR /app
 COPY --from=build --chown=node:node /app /app
 USER node
 
-# PORT is assigned per service by Syncbay; the worker sets AEGIS_NO_HTTP=1.
+# PORT is assigned per service by Syncbay (worker health defaults to 4001).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
     CMD ["node", "scripts/healthcheck.mjs"]
 

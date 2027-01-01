@@ -1,15 +1,11 @@
 #!/usr/bin/env node
 /**
  * Container health check for the Syncbay image (see Dockerfile).
- * HTTP services answer /healthz on the platform-assigned PORT; the worker
- * has no HTTP surface and sets AEGIS_NO_HTTP=1, which reports healthy while
- * the process is alive (the platform restarts it if it exits).
+ * Every service, worker included, answers /healthz on its declared port
+ * (worker default 4001; platform PORT wins).
  */
-if (process.env.AEGIS_NO_HTTP === '1') {
-  process.exit(0);
-}
 
-const port = process.env.PORT || process.env.API_PORT || '4000';
+const port = process.env.PORT || process.env.WORKER_PORT || process.env.API_PORT || '4000';
 const path = process.env.HEALTHCHECK_PATH || '/healthz';
 
 try {

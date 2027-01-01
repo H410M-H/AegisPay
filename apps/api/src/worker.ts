@@ -3,6 +3,7 @@ import { loadConfig } from './config.js';
 import { systemClock } from './lib/clock.js';
 import type { Database } from './lib/db-types.js';
 import { runWebhookWorkerOnce } from './modules/events/index.js';
+import { createWorkerHealthServer, resolveWorkerHealthPort } from './worker-health.js';
 
 /**
  * Worker entrypoint: outbox relay + webhook delivery (Slice 1 step 5).
@@ -45,14 +46,29 @@ async function tick(): Promise<void> {
   }
 }
 
+const healthPort = resolveWorkerHealthPort();
+const healthServer = createWorkerHealthServer(async () => {
+  await pool.query('select 1');
+});
+await new Promise<void>((resolve, reject) => {
+  healthServer.once('error', reject);
+  healthServer.listen(healthPort, config.API_HOST, resolve);
+});
+
 console.warn(
-  JSON.stringify({ level: 'info', msg: 'worker started', jobs: ['outbox-relay', 'webhooks'] }),
+  JSON.stringify({
+    level: 'info',
+    msg: 'worker started',
+    jobs: ['outbox-relay', 'webhooks'],
+    healthPort,
+  }),
 );
 void tick();
 
 const stop = async () => {
   stopping = true;
   if (timer) clearTimeout(timer);
+  await new Promise<void>((resolve) => healthServer.close(() => resolve()));
   await db.destroy();
   process.exit(0);
 };

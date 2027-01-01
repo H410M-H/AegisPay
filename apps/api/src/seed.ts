@@ -29,8 +29,11 @@ const CURRENCIES: ReadonlyArray<readonly [string, number, string]> = [
 async function main(): Promise<void> {
   const rotate = process.argv.includes('--rotate');
   const config = loadConfig();
-  if (config.NODE_ENV === 'production') {
-    throw new Error('db:seed is a development command and refuses to run in production');
+  const bootstrapKey = process.env.AEGISPAY_BOOTSTRAP_API_KEY || undefined;
+  if (config.NODE_ENV === 'production' && !bootstrapKey) {
+    throw new Error(
+      'db:seed refuses production without AEGISPAY_BOOTSTRAP_API_KEY (deployed demo bootstrap)',
+    );
   }
 
   const pool = createPool({
@@ -63,29 +66,28 @@ async function main(): Promise<void> {
     const count = await pool.query<{ count: string }>(
       'select count(*)::text as count from ref.currencies',
     );
-    console.log(
+    console.warn(
       `Seeded reference data: ref.currencies now has ${count.rows[0]?.count ?? '?'} rows ` +
         `(${CURRENCIES.map(([code]) => code).join(', ')}).`,
     );
 
     const db = createDb<Database>(pool);
-    const bootstrapKey = process.env.AEGISPAY_BOOTSTRAP_API_KEY || undefined;
     const demo = await seedDemoMerchant(db, config.API_KEY_PEPPER, { rotate, bootstrapKey });
-    console.log(`Demo merchant: ${demo.merchantPublicId} (slug: ${demo.slug}, test mode).`);
+    console.warn(`Demo merchant: ${demo.merchantPublicId} (slug: ${demo.slug}, test mode).`);
     if (demo.apiKeyPlaintext) {
-      console.log(
+      console.warn(
         demo.rotated
           ? 'Rotated demo test API key (previous key revoked). New key, shown once:'
           : 'Demo test API key, shown once — store it now, it cannot be recovered:',
       );
-      console.log(demo.apiKeyPlaintext);
+      console.warn(demo.apiKeyPlaintext);
     } else if (bootstrapKey) {
-      console.log(
+      console.warn(
         'Demo test API key seeded from AEGISPAY_BOOTSTRAP_API_KEY (not printed). ' +
           'If a key already existed it was left unchanged; use --rotate to replace it.',
       );
     } else {
-      console.log(
+      console.warn(
         'Demo test API key already exists; its secret is not stored and cannot be ' +
           'shown again. Run `pnpm db:seed -- --rotate` to revoke it and mint a new one.',
       );
