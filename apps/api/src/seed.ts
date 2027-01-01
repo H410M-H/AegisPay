@@ -11,6 +11,11 @@ import { seedDemoMerchant } from './modules/identity/index.js';
  * key secret is printed exactly once, when minted; it is stored only as a
  * peppered hash and cannot be shown again. Pass `--rotate` to revoke the
  * demo test key and mint a replacement (printed once). Refuses production.
+ *
+ * Deployed seeding: set AEGISPAY_BOOTSTRAP_API_KEY to an operator-generated
+ * sk_test_ key (same value the dashboard gets as AEGISPAY_API_KEY). The seed
+ * stores only its hash and prints nothing secret, so deploy logs stay clean;
+ * remove the bootstrap variable after the first successful seed.
  */
 const CURRENCIES: ReadonlyArray<readonly [string, number, string]> = [
   ['PKR', 2, 'Pakistani rupee'],
@@ -64,7 +69,8 @@ async function main(): Promise<void> {
     );
 
     const db = createDb<Database>(pool);
-    const demo = await seedDemoMerchant(db, config.API_KEY_PEPPER, { rotate });
+    const bootstrapKey = process.env.AEGISPAY_BOOTSTRAP_API_KEY || undefined;
+    const demo = await seedDemoMerchant(db, config.API_KEY_PEPPER, { rotate, bootstrapKey });
     console.log(`Demo merchant: ${demo.merchantPublicId} (slug: ${demo.slug}, test mode).`);
     if (demo.apiKeyPlaintext) {
       console.log(
@@ -73,6 +79,11 @@ async function main(): Promise<void> {
           : 'Demo test API key, shown once — store it now, it cannot be recovered:',
       );
       console.log(demo.apiKeyPlaintext);
+    } else if (bootstrapKey) {
+      console.log(
+        'Demo test API key seeded from AEGISPAY_BOOTSTRAP_API_KEY (not printed). ' +
+          'If a key already existed it was left unchanged; use --rotate to replace it.',
+      );
     } else {
       console.log(
         'Demo test API key already exists; its secret is not stored and cannot be ' +

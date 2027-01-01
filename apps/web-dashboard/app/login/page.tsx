@@ -10,8 +10,8 @@ export default function LoginPage() {
     <section className="card login-card">
       <h1>Sign in</h1>
       <p className="muted">
-        Demo login stub for the seeded demo merchant. Real authentication (Keycloak) arrives in
-        Phase 1; for Slice 1, sign in with the demo user and any password.
+        Demo login for the seeded demo merchant. Real authentication (Keycloak) arrives in Phase 1;
+        deployed dashboards require the operator-set demo password.
       </p>
       <form method="post" action="/api/login">
         <label className="field">
@@ -20,7 +20,7 @@ export default function LoginPage() {
         </label>
         <label className="field">
           Password
-          <input type="password" name="password" placeholder="Any password (demo stub)" required />
+          <input type="password" name="password" placeholder="Demo password" required />
         </label>
         <button type="submit" className="primary">
           Sign in as demo merchant

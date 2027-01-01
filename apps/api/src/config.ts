@@ -4,6 +4,8 @@ const ConfigSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().url().default('postgres://postgres:postgres@localhost:5432/aegis_dev'),
   API_PORT: z.coerce.number().int().positive().default(4000),
+  /** Platform-assigned port (Syncbay sets PORT); wins over API_PORT when set. */
+  PORT: z.coerce.number().int().positive().optional(),
   API_HOST: z.string().default('0.0.0.0'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   API_KEY_PEPPER: z.string().min(16).default('dev-only-pepper-change-me'),
@@ -24,7 +26,8 @@ export type Config = z.infer<typeof ConfigSchema>;
 
 /** Load and validate configuration once at start-up. Production refuses development defaults. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const cfg = ConfigSchema.parse(env);
+  const parsed = ConfigSchema.parse(env);
+  const cfg = { ...parsed, API_PORT: parsed.PORT ?? parsed.API_PORT };
   if (cfg.NODE_ENV === 'production') {
     if (cfg.API_KEY_PEPPER.startsWith('dev-only'))
       throw new Error('API_KEY_PEPPER must be set in production');

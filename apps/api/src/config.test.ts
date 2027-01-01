@@ -8,6 +8,14 @@ const productionSecrets = {
   DATA_KEY: 'ab'.repeat(32),
 } as const;
 
+describe('loadConfig port', () => {
+  it('defaults to API_PORT and lets the platform PORT win', () => {
+    expect(loadConfig({}).API_PORT).toBe(4000);
+    expect(loadConfig({ API_PORT: '4100' }).API_PORT).toBe(4100);
+    expect(loadConfig({ API_PORT: '4100', PORT: '10000' }).API_PORT).toBe(10000);
+  });
+});
+
 describe('loadConfig production guards', () => {
   it('accepts development defaults outside production', () => {
     expect(loadConfig({ NODE_ENV: 'development' }).API_KEY_PEPPER).toMatch(/^dev-only/);

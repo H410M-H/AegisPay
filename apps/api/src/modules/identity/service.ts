@@ -1,7 +1,7 @@
 import type { Kysely, Transaction } from 'kysely';
 import type { Database, OpMode } from '../../lib/db-types.js';
 import { IdPrefix, publicId } from '../../lib/ids.js';
-import { generateApiKey, hashApiKey } from './keys.js';
+import { generateApiKey, hashApiKey, parseApiKey } from './keys.js';
 
 export interface CreatedApiKey {
   id: string;
@@ -18,6 +18,12 @@ export interface CreateApiKeyOptions {
   pepper: string;
   label?: string;
   scopes?: string[];
+  /**
+   * Operator-supplied key plaintext (bootstrap seeding only): stored as its
+   * peppered hash like a generated key, so the secret never has to be
+   * printed to a log to be captured. Must match the key format and mode.
+   */
+  plaintext?: string | undefined;
 }
 
 /**
@@ -29,7 +35,15 @@ export async function createApiKey(
   trx: Transaction<Database>,
   opts: CreateApiKeyOptions,
 ): Promise<CreatedApiKey> {
-  const key = generateApiKey(opts.mode);
+  const key = opts.plaintext
+    ? (() => {
+        const parsed = parseApiKey(opts.plaintext);
+        if (!parsed || parsed.mode !== opts.mode) {
+          throw new Error(`bootstrap API key must be a valid sk_${opts.mode}_ key`);
+        }
+        return { plaintext: opts.plaintext, prefix: parsed.prefix, mode: opts.mode };
+      })()
+    : generateApiKey(opts.mode);
   const scopes = opts.scopes ?? ['*'];
   const row = await trx
     .insertInto('identity.api_keys')
@@ -107,7 +121,7 @@ export interface SeedDemoResult {
 export async function seedDemoMerchant(
   db: Kysely<Database>,
   pepper: string,
-  opts: { rotate?: boolean } = {},
+  opts: { rotate?: boolean; bootstrapKey?: string | undefined } = {},
 ): Promise<SeedDemoResult> {
   return db.transaction().execute(async (trx) => {
     await trx
@@ -158,11 +172,13 @@ export async function seedDemoMerchant(
       mode: 'test',
       pepper,
       label: 'Demo seed key',
+      plaintext: opts.bootstrapKey,
     });
     return {
       merchantPublicId: merchant.public_id,
       slug: DEMO_MERCHANT_SLUG,
-      apiKeyPlaintext: created.plaintext,
+      // A bootstrap key is already known to the operator; never echo it.
+      apiKeyPlaintext: opts.bootstrapKey ? null : created.plaintext,
       rotated: active.length > 0,
     };
   });
