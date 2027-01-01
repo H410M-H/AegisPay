@@ -34,6 +34,24 @@ const ConfigSchema = z.object({
       'AEGISPAY_BOOTSTRAP_API_KEY must be sk_test_ followed by exactly 60 lowercase hex chars',
     )
     .optional(),
+  /**
+   * Raast sponsor-bank adapter (docs/raast-application-pack.md). Default
+   * disabled; test = mocked/contract auditing only, no network, no money.
+   * Live is refused at start-up unless every approval/credential var is
+   * present — and the live transport itself is intentionally unimplemented
+   * until a sponsor bank issues signed Integration Specifications.
+   */
+  RAAST_MODE: z.enum(['disabled', 'test', 'live']).default('disabled'),
+  RAAST_PARTICIPANT_CATEGORY: z
+    .enum(['indirect_participant', 'direct_non_settlement', 'payment_initiation_service_provider'])
+    .optional(),
+  RAAST_SPONSOR_BANK_NAME: z.string().min(1).optional(),
+  RAAST_SPONSOR_BASE_URL: z.string().url().optional(),
+  RAAST_CLIENT_ID: z.string().min(1).optional(),
+  RAAST_CLIENT_SECRET: z.string().min(1).optional(),
+  RAAST_CALLBACK_SIGNING_SECRET: z.string().min(16).optional(),
+  RAAST_APPROVAL_REFERENCE: z.string().min(1).optional(),
+  RAAST_MERCHANT_ACCOUNT_REFERENCE: z.string().min(1).optional(),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;
@@ -42,6 +60,9 @@ export type Config = z.infer<typeof ConfigSchema>;
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const cleaned = { ...env };
   if (!cleaned.AEGISPAY_BOOTSTRAP_API_KEY) delete cleaned.AEGISPAY_BOOTSTRAP_API_KEY;
+  for (const name of Object.keys(cleaned)) {
+    if (name.startsWith('RAAST_') && !cleaned[name]) delete cleaned[name];
+  }
   const parsed = ConfigSchema.parse(cleaned);
   const cfg = { ...parsed, API_PORT: parsed.PORT ?? parsed.API_PORT };
   if (cfg.NODE_ENV === 'production') {
@@ -50,6 +71,27 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (cfg.SIMULATOR_SIGNING_SECRET.startsWith('sim-test'))
       throw new Error('SIMULATOR_SIGNING_SECRET must be set in production');
     if (/^0+$/.test(cfg.DATA_KEY)) throw new Error('DATA_KEY must be set in production');
+  }
+  if (cfg.RAAST_MODE === 'test' && !cfg.RAAST_CALLBACK_SIGNING_SECRET) {
+    throw new Error('RAAST_CALLBACK_SIGNING_SECRET must be set when RAAST_MODE=test');
+  }
+  if (cfg.RAAST_MODE === 'live') {
+    const required = [
+      'RAAST_PARTICIPANT_CATEGORY',
+      'RAAST_SPONSOR_BANK_NAME',
+      'RAAST_SPONSOR_BASE_URL',
+      'RAAST_CLIENT_ID',
+      'RAAST_CLIENT_SECRET',
+      'RAAST_CALLBACK_SIGNING_SECRET',
+      'RAAST_APPROVAL_REFERENCE',
+    ] as const;
+    const missing = required.filter((name) => !cfg[name]);
+    if (missing.length > 0) {
+      throw new Error(
+        `Raast live mode refused: missing ${missing.join(', ')}. ` +
+          'Live money requires sponsor-bank/SBP approval and issued credentials.',
+      );
+    }
   }
   return cfg;
 }
