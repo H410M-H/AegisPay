@@ -55,3 +55,17 @@ describe('loadConfig bootstrap key', () => {
     );
   });
 });
+
+describe('loadConfig Raast guards', () => {
+  it('defaults Raast disabled and accepts test mode with a callback secret', () => {
+    expect(loadConfig({}).RAAST_MODE).toBe('disabled');
+    expect(
+      loadConfig({ RAAST_MODE: 'test', RAAST_CALLBACK_SIGNING_SECRET: 'x'.repeat(32) }).RAAST_MODE,
+    ).toBe('test');
+  });
+
+  it('refuses test mode without callback secret and live mode without approval/credentials', () => {
+    expect(() => loadConfig({ RAAST_MODE: 'test' })).toThrow(/RAAST_CALLBACK_SIGNING_SECRET/);
+    expect(() => loadConfig({ RAAST_MODE: 'live' })).toThrow(/RAAST_APPROVAL_REFERENCE/);
+  });
+});

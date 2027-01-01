@@ -11,3 +11,19 @@ export {
   type SignatureFailure,
   type SignatureResult,
 } from './signature.js';
+export {
+  MockSponsorBankAdapter,
+  RAAST_ENV_NAMES,
+  RaastAuditLog,
+  assertRaastUsable,
+  raastIdempotencyKey,
+  reconcileRaastStatement,
+  verifyRaastCallback,
+  type RaastAdapter,
+  type RaastCallback,
+  type RaastConfig,
+  type RaastMode,
+  type RaastParticipantCategory,
+  type RaastPaymentRequest,
+  type RaastSponsorResponse,
+} from './raast.js';
