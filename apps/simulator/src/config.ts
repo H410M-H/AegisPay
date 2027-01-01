@@ -2,8 +2,19 @@ import { z } from 'zod';
 
 const SimulatorConfigSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  /** Where the simulator listens; host/port are parsed from this URL. */
+  /**
+   * Public/reachable simulator URL (what the dashboard calls). It no longer
+   * decides where the process listens when SIMULATOR_HOST/SIMULATOR_PORT or
+   * the platform PORT are set -- behind a proxy the public URL's host/port
+   * are not bindable.
+   */
   SIMULATOR_URL: z.string().url().default('http://localhost:4010'),
+  /** Bind host override; defaults to 0.0.0.0 when PORT is set, else the SIMULATOR_URL host. */
+  SIMULATOR_HOST: z.string().optional(),
+  /** Bind port override; the platform PORT wins over this and the SIMULATOR_URL port. */
+  SIMULATOR_PORT: z.coerce.number().int().positive().optional(),
+  /** Platform-assigned port (Syncbay sets PORT). */
+  PORT: z.coerce.number().int().positive().optional(),
   /** API base URL the signed callback is delivered to. */
   API_URL: z.string().url().default('http://localhost:4000'),
   /** Full callback URL override; defaults to API_URL + the connector path. */
@@ -35,8 +46,8 @@ export function loadSimulatorConfig(env: NodeJS.ProcessEnv = process.env): Simul
   const url = new URL(cfg.SIMULATOR_URL);
   return {
     nodeEnv: cfg.NODE_ENV,
-    host: url.hostname,
-    port: url.port ? (JSON.parse(url.port) as number) : 4010,
+    host: cfg.SIMULATOR_HOST ?? (cfg.PORT ? '0.0.0.0' : url.hostname),
+    port: cfg.PORT ?? cfg.SIMULATOR_PORT ?? (url.port ? Number(url.port) : 4010),
     callbackUrl:
       cfg.SIMULATOR_CALLBACK_URL ??
       `${cfg.API_URL.replace(/\/+$/, '')}/v1/connectors/simulator/notifications`,

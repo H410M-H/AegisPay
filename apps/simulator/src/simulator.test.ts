@@ -225,4 +225,15 @@ describe('simulator config', () => {
     expect(cfg).toMatchObject({ host: 'localhost', port: 4010, callbackUrl: CALLBACK });
     expect(() => loadSimulatorConfig({ NODE_ENV: 'production' })).toThrow(/never run/);
   });
+
+  it('binds 0.0.0.0 on the platform PORT, separate from the public SIMULATOR_URL', () => {
+    const cfg = loadSimulatorConfig({
+      SIMULATOR_URL: 'https://simulator.example.syncbay.app',
+      API_URL: 'https://api.example.syncbay.app',
+      PORT: '10001',
+    });
+    expect(cfg).toMatchObject({ host: '0.0.0.0', port: 10001 });
+    const explicit = loadSimulatorConfig({ SIMULATOR_HOST: '127.0.0.1', SIMULATOR_PORT: '4011' });
+    expect(explicit).toMatchObject({ host: '127.0.0.1', port: 4011 });
+  });
 });
