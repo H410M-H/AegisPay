@@ -144,13 +144,23 @@ export async function seedDemoMerchant(
 
     const active = await trx
       .selectFrom('identity.api_keys')
-      .select(['public_id'])
+      .select(['public_id', 'secret_hash'])
       .where('merchant_id', '=', merchant.id)
       .where('mode', '=', 'test')
       .where('revoked_at', 'is', null)
       .execute();
 
-    if (active.length > 0 && !opts.rotate) {
+    // A supplied bootstrap key is authoritative for the deployed demo: if
+    // the active key is not that key (dashboard/API mismatch), replace it
+    // instead of silently leaving payment creation unauthenticated.
+    const bootstrapMatches =
+      opts.bootstrapKey !== undefined &&
+      active.some((key) => key.secret_hash === hashApiKey(opts.bootstrapKey!, pepper));
+    if (
+      active.length > 0 &&
+      !opts.rotate &&
+      (opts.bootstrapKey === undefined || bootstrapMatches)
+    ) {
       return {
         merchantPublicId: merchant.public_id,
         slug: DEMO_MERCHANT_SLUG,

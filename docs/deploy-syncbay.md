@@ -51,13 +51,13 @@ All five: source = GitHub `H410M-H/AegisPay`, branch `main`, root directory
 = repository root (blank / `.`), build command = blank (the Dockerfile is
 the build), health check path `/healthz` where the service serves HTTP.
 
-| Service name        | Port | Start command                                                                                                  | Extra variables                          |
-| ------------------- | ---- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `api`               | 4000 | `node packages/db/dist/cli.js migrate && node apps/api/dist/main.js`                                           | `NODE_ENV=production`                    |
-| `worker`            | —    | `node apps/api/dist/worker.js`                                                                                 | `NODE_ENV=production`, `AEGIS_NO_HTTP=1` |
-| `simulator-sandbox` | 4010 | `NODE_ENV=development node apps/simulator/dist/main.js`                                                        | — (sandbox only)                         |
-| `checkout`          | 3002 | `node apps/web-checkout/node_modules/next/dist/bin/next start -H 0.0.0.0 -p ${PORT:-3002} apps/web-checkout`   | `NODE_ENV=production`                    |
-| `dashboard`         | 3000 | `node apps/web-dashboard/node_modules/next/dist/bin/next start -H 0.0.0.0 -p ${PORT:-3000} apps/web-dashboard` | `NODE_ENV=production`                    |
+| Service name        | Port | Start command                                                                                                  | Extra variables       |
+| ------------------- | ---- | -------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `api`               | 4000 | `node packages/db/dist/cli.js migrate && node apps/api/dist/main.js`                                           | `NODE_ENV=production` |
+| `worker`            | 4001 | `node apps/api/dist/worker.js`                                                                                 | `NODE_ENV=production` |
+| `simulator-sandbox` | 4010 | `NODE_ENV=development node apps/simulator/dist/main.js`                                                        | — (sandbox only)      |
+| `checkout`          | 3002 | `node apps/web-checkout/node_modules/next/dist/bin/next start -H 0.0.0.0 -p ${PORT:-3002} apps/web-checkout`   | `NODE_ENV=production` |
+| `dashboard`         | 3000 | `node apps/web-dashboard/node_modules/next/dist/bin/next start -H 0.0.0.0 -p ${PORT:-3000} apps/web-dashboard` | `NODE_ENV=production` |
 
 Notes:
 
@@ -67,34 +67,37 @@ Notes:
 - The API start command runs migrations first. Migrations are idempotent,
   so this is safe on every boot and removes the need for a separate release
   step or shell access.
-- The worker serves no HTTP. If Syncbay requires a port for every service,
-  give it any unused port and keep `AEGIS_NO_HTTP=1` so the image health
-  check does not probe a port nothing listens on.
+- The worker serves only `/healthz` + `/readyz` on its declared port
+  (4001, or platform `PORT`). Do not set `AEGIS_NO_HTTP` — Syncbay probes
+  the port externally and marks a non-listening worker FAILED.
 - The simulator must stay `NODE_ENV=development` (it refuses production)
   and be named/labelled sandbox. It can mint signed test-mode "paid"
   callbacks; the API independently refuses live-mode simulator
   notifications.
 
-## 4. First-boot seed (once)
+## 4. First-boot seed (once, in-process)
 
-The demo merchant and its test key are seeded once, with the
-operator-generated key from step 2, so nothing secret is printed:
+The API seeds the demo merchant itself on boot when
+`AEGISPAY_BOOTSTRAP_API_KEY` is set — no separate seed service or start
+command step (whose stdout was invisible in Syncbay logs, leaving
+merchants=0 while the API reported ready):
 
 1. On the `api` service only, add variable
-   `AEGISPAY_BOOTSTRAP_API_KEY` with the **same value** as
-   `AEGISPAY_API_KEY`.
-2. Temporarily change the `api` start command to:
-   `node packages/db/dist/cli.js migrate && NODE_ENV=development node apps/api/dist/seed.js && node apps/api/dist/main.js`
-3. Deploy. The seed log confirms seeding without printing the key. Seeding
-   refuses `NODE_ENV=production`, hence the inline override for the seed
-   step only; the API itself still runs production.
-4. Restore the normal `api` start command and **delete**
-   `AEGISPAY_BOOTSTRAP_API_KEY` from the service, then redeploy.
+   `AEGISPAY_BOOTSTRAP_API_KEY` with the **same value** as the dashboard's
+   `AEGISPAY_API_KEY`. It must be exactly `sk_test_` + 60 lowercase hex
+   chars; the API refuses to start otherwise, naming the variable.
+2. Keep the normal `api` start command and redeploy. On boot the API
+   seeds idempotently (hash only, key never printed), verifies
+   merchants=1 with an active test key, and logs
+   `bootstrap demo merchant seeded` to stderr. If an active key exists
+   that does not match the bootstrap key, it is revoked and replaced.
+3. Verify in Query Studio: `identity.merchants` = 1,
+   `identity.api_keys` active test keys = 1. Then **delete**
+   `AEGISPAY_BOOTSTRAP_API_KEY` from the api service and redeploy.
 
-Re-running the seed is idempotent. To rotate the demo key later, repeat
-with a new generated key, `--rotate` appended to the seed command
-(`node apps/api/dist/seed.js --rotate`), and update `AEGISPAY_API_KEY` to
-match.
+If the existing dashboard key is not `sk_test_` + 60 hex, generate a new
+one and update both `AEGISPAY_API_KEY` (dashboard) and
+`AEGISPAY_BOOTSTRAP_API_KEY` (api) to the same new value before redeploy.
 
 ## 5. Wire the URLs
 
